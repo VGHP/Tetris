@@ -29,6 +29,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             val savedTheme = runCatching { AppTheme.valueOf(savedThemeStr) }.getOrDefault(AppTheme.NEON)
             val savedLangStr = settingsStore.languageFlow.first()
             val savedLang = runCatching { AppLanguage.valueOf(savedLangStr) }.getOrDefault(AppLanguage.EN)
+            val hasSaved = settingsStore.hasSavedGameFlow.first()
 
             soundManager.setVolume(savedVolume)
             val achievements = Locales.getAchievements(savedLang, unlockedIds)
@@ -39,7 +40,8 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             _state.value = _state.value.copy(
                 highScore = savedScore, achievements = achievements, volume = savedVolume,
                 theme = savedTheme, language = savedLang, currentTetromino = firstPiece,
-                nextTetromino = nextPiece, currentShape = firstPiece.shape, currentX = 6, currentY = 0
+                nextTetromino = nextPiece, currentShape = firstPiece.shape, currentX = 6, currentY = 0,
+                hasSavedGame = hasSaved
             )
             startGameLoop()
         }
@@ -111,9 +113,11 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             status = GameStatus.PLAYING, currentTetromino = firstPiece, nextTetromino = nextPiece,
             currentShape = firstPiece.shape, currentX = 6, currentY = 0, score = 0, level = 1,
             linesCleared = 0, hardDropsCount = 0, piecesPlaced = 0, rotationsCount = 0,
-            notificationAchievement = null, grid = List(24) { List(16) { null } }, clearingLines = emptyList()
+            notificationAchievement = null, grid = List(24) { List(16) { null } }, clearingLines = emptyList(),
+            hasSavedGame = false
         )
         soundManager.playBackgroundMusic(_state.value.theme)
+        viewModelScope.launch { settingsStore.clearSavedGame() }
     }
 
     fun clearNotification() { _state.value = _state.value.copy(notificationAchievement = null) }
@@ -246,6 +250,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
                     tempState = tempState.copy(status = GameStatus.GAME_OVER)
                     soundManager.stopBackgroundMusic()
                     soundManager.playGameOver()
+                    settingsStore.clearSavedGame()
                 }
                 _state.value = tempState
             }
@@ -272,6 +277,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
                 tempState = tempState.copy(status = GameStatus.GAME_OVER)
                 soundManager.stopBackgroundMusic()
                 soundManager.playGameOver()
+                viewModelScope.launch { settingsStore.clearSavedGame() }
             }
             _state.value = tempState
         }
@@ -322,5 +328,78 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         return true
+    }
+
+    // логика выхода и сохранения
+
+    fun onBackPressed(onExitApp: () -> Unit) {
+        val currentStatus = _state.value.status
+        if (currentStatus == GameStatus.PLAYING || currentStatus == GameStatus.PAUSED) {
+            pauseGame()
+            _state.value = _state.value.copy(showExitDialog = true)
+        } else {
+            onExitApp()
+        }
+    }
+
+    fun cancelExit() {
+        _state.value = _state.value.copy(showExitDialog = false)
+    }
+
+    fun saveAndExit(onExitApp: () -> Unit) {
+        val s = _state.value
+        viewModelScope.launch {
+            val gridString = s.grid.joinToString(";") { row ->
+                row.joinToString(",") { it?.name ?: "" }
+            }
+            settingsStore.saveGameState(
+                gridString, s.score, s.level, s.linesCleared,
+                s.currentTetromino.name, s.nextTetromino.name
+            )
+            onExitApp()
+        }
+    }
+
+    fun exitWithoutSaving(onExitApp: () -> Unit) {
+        viewModelScope.launch {
+            settingsStore.clearSavedGame()
+            onExitApp()
+        }
+    }
+
+    fun resumeSavedGame() {
+        viewModelScope.launch {
+            val gridStr = settingsStore.savedGridFlow.first()
+            val score = settingsStore.savedScoreFlow.first()
+            val level = settingsStore.savedLevelFlow.first()
+            val lines = settingsStore.savedLinesFlow.first()
+            val currentPieceStr = settingsStore.savedCurrentPieceFlow.first()
+            val nextPieceStr = settingsStore.savedNextPieceFlow.first()
+
+            val parsedGrid = gridStr.split(";").map { rowStr ->
+                rowStr.split(",").map { name ->
+                    if (name.isEmpty()) null else runCatching { Tetromino.valueOf(name) }.getOrNull()
+                }
+            }
+
+            val currentPiece = runCatching { Tetromino.valueOf(currentPieceStr) }.getOrDefault(Tetromino.T)
+            val nextPiece = runCatching { Tetromino.valueOf(nextPieceStr) }.getOrDefault(Tetromino.I)
+
+            _state.value = _state.value.copy(
+                grid = parsedGrid,
+                score = score,
+                level = level,
+                linesCleared = lines,
+                currentTetromino = currentPiece,
+                nextTetromino = nextPiece,
+                currentShape = currentPiece.shape,
+                currentX = 6,
+                currentY = 0,
+                status = GameStatus.PLAYING,
+                hasSavedGame = false
+            )
+            settingsStore.clearSavedGame()
+            soundManager.playBackgroundMusic(_state.value.theme)
+        }
     }
 }

@@ -28,10 +28,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Включаем отрисовку под системными панелями (Edge-to-Edge)
+        // Edge-to-Edge
         enableEdgeToEdge()
 
-        // Включаем Immersive Mode (скрываем статус-бар и навбар)
+        // скрываем статус-бар и навбар
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -44,15 +44,16 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Состояние, определяющее, какой экран показывать
                     var showSplash by remember { mutableStateOf(true) }
 
                     if (showSplash) {
-                        // Показываем сплеш-экран. Когда он закончит анимацию, меняем флаг
                         SplashScreen(onSplashFinished = { showSplash = false })
                     } else {
-                        // Запускаем игру
-                        TetrisScreen(viewModel = viewModel)
+                        // передаем функцию finish(), которая закроет Activity
+                        TetrisScreen(
+                            viewModel = viewModel,
+                            onExitApp = { finish() }
+                        )
                     }
                 }
             }

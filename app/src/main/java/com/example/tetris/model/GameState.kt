@@ -37,7 +37,11 @@ data class GameState(
     val theme: AppTheme = AppTheme.NEON,
     val language: AppLanguage = AppLanguage.EN,
 
-    val achievements: List<Achievement> = emptyList()
+    val achievements: List<Achievement> = emptyList(),
+
+    // поля для сохранения игры
+    val showExitDialog: Boolean = false,
+    val hasSavedGame: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -64,6 +68,8 @@ data class GameState(
         if (theme != other.theme) return false
         if (language != other.language) return false
         if (achievements != other.achievements) return false
+        if (showExitDialog != other.showExitDialog) return false
+        if (hasSavedGame != other.hasSavedGame) return false
         return true
     }
 
@@ -89,6 +95,8 @@ data class GameState(
         result = 31 * result + theme.hashCode()
         result = 31 * result + language.hashCode()
         result = 31 * result + achievements.hashCode()
+        result = 31 * result + showExitDialog.hashCode()
+        result = 31 * result + hasSavedGame.hashCode()
         return result
     }
 }
@@ -109,7 +117,12 @@ object Locales {
         "how_to_play" to "How to Play",
         "rule_tap" to "Tap — Rotate piece",
         "rule_swipe_x" to "Swipe Left/Right — Move piece",
-        "rule_swipe_y" to "Swipe Down — Hard drop"
+        "rule_swipe_y" to "Swipe Down — Hard drop",
+        "exit_title" to "Exit Game",
+        "exit_msg" to "Do you want to save your current game?",
+        "save_and_exit" to "Save & Exit",
+        "exit_no_save" to "Exit Without Saving",
+        "resume_game" to "RESUME GAME"
     )
 
     private val ru = mapOf(
@@ -123,7 +136,12 @@ object Locales {
         "how_to_play" to "Управление",
         "rule_tap" to "Тап по экрану — Поворот",
         "rule_swipe_x" to "Свайп влево/вправо — Перемещение",
-        "rule_swipe_y" to "Свайп вниз — Быстрый сброс"
+        "rule_swipe_y" to "Свайп вниз — Быстрый сброс",
+        "exit_title" to "Выход из игры",
+        "exit_msg" to "Хотите сохранить текущую игру перед выходом?",
+        "save_and_exit" to "Сохранить и выйти",
+        "exit_no_save" to "Выйти без сохранения",
+        "resume_game" to "ПРОДОЛЖИТЬ ИГРУ"
     )
 
     fun getAchievements(lang: AppLanguage, unlockedIds: Set<String>): List<Achievement> {

@@ -1,5 +1,6 @@
 package com.example.tetris.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -69,7 +70,7 @@ class SpeechBubbleShape(private val cornerRadius: Float = 24f, private val arrow
                 )
             )
             moveTo(size.width / 2f - arrowWidth / 2f, rectHeight)
-            lineTo(size.width / 2f, size.height) // Острие хвостика
+            lineTo(size.width / 2f, size.height)
             lineTo(size.width / 2f + arrowWidth / 2f, rectHeight)
             close()
         }
@@ -147,16 +148,17 @@ fun DrawScope.drawNyanCatBackground(startX: Float, startY: Float, width: Float, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TetrisScreen(viewModel: TetrisViewModel) {
+fun TetrisScreen(viewModel: TetrisViewModel, onExitApp: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val ghostY = viewModel.getGhostY()
 
     var showMenu by remember { mutableStateOf(false) }
     var showAchievements by remember { mutableStateOf(false) }
-
     var showStartHint by rememberSaveable { mutableStateOf(true) }
 
     val haptic = LocalHapticFeedback.current
+
+    BackHandler { viewModel.onBackPressed(onExitApp) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "infinite")
     val timeMillis by infiniteTransition.animateFloat(
@@ -414,10 +416,10 @@ fun TetrisScreen(viewModel: TetrisViewModel) {
                 }
             }
 
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)) {
 
                 Row(modifier = Modifier.align(Alignment.CenterStart)) {
-                    AnimatedCircleButton(Icons.Rounded.WorkspacePremium, Color.Transparent, Color(0xFFFFD700), 60) { showAchievements = true }
+                    AnimatedCircleButton(Icons.Rounded.WorkspacePremium, Color.Transparent, Color(0xFFFFD700), 56) { showAchievements = true }
                 }
 
                 Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.BottomCenter) {
@@ -442,13 +444,9 @@ fun TetrisScreen(viewModel: TetrisViewModel) {
                                 exit = fadeOut(tween(300)) + slideOutVertically(targetOffsetY = { 20 })
                             ) {
                                 val isLightTheme = state.theme == AppTheme.RETRO || state.theme == AppTheme.MINIMAL
-                                val bubbleColor = if (isLightTheme) Color.White else Color(
-                                    0x80222222
-                                )
+                                val bubbleColor = if (isLightTheme) Color.White else Color(0x80222222)
                                 val textColor = if (isLightTheme) Color.Black else Color.White
-                                val borderColor = if (isLightTheme) Color.Black else Color(
-                                    0xFF00C853
-                                )
+                                val borderColor = if (isLightTheme) Color.Black else Color(0xFF00C853)
 
                                 Box(
                                     modifier = Modifier
@@ -469,28 +467,63 @@ fun TetrisScreen(viewModel: TetrisViewModel) {
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         when (state.status) {
-                            GameStatus.START_SCREEN -> AnimatedCircleButton(Icons.Filled.PlayArrow, Color(0xFF00C853)) {
-                                showStartHint = false
-                                viewModel.startGame()
+                            GameStatus.START_SCREEN -> {
+                                if (state.hasSavedGame) {
+                                    AnimatedCircleButton(Icons.Filled.PlayArrow, Color(0xFF00BFFF), size = 56) {
+                                        showStartHint = false
+                                        viewModel.resumeSavedGame()
+                                    }
+                                }
+                                AnimatedCircleButton(
+                                    icon = if (state.hasSavedGame) Icons.Filled.Refresh else Icons.Filled.PlayArrow,
+                                    containerColor = Color(0xFF00C853),
+                                    size = 56
+                                ) {
+                                    showStartHint = false
+                                    viewModel.startGame()
+                                }
                             }
-                            GameStatus.PLAYING -> AnimatedCircleButton(Icons.Filled.Pause, Color(0xFF424242)) { viewModel.pauseGame() }
+                            GameStatus.PLAYING -> AnimatedCircleButton(Icons.Filled.Pause, Color(0xFF424242), size = 56) { viewModel.pauseGame() }
                             GameStatus.PAUSED, GameStatus.GAME_OVER -> {
-                                if (state.status == GameStatus.PAUSED) AnimatedCircleButton(Icons.Filled.PlayArrow, Color(0xFF00C853)) { viewModel.resumeGame() }
-                                AnimatedCircleButton(Icons.Filled.Refresh, Color(0xFFD50000)) { viewModel.restartGame() }
+                                if (state.status == GameStatus.PAUSED) {
+                                    AnimatedCircleButton(Icons.Filled.PlayArrow, Color(0xFF00C853), size = 56) { viewModel.resumeGame() }
+                                }
+                                AnimatedCircleButton(Icons.Filled.Refresh, Color(0xFFD50000), size = 56) { viewModel.restartGame() }
+                                if (state.status == GameStatus.PAUSED) {
+                                    AnimatedCircleButton(Icons.Filled.Save, Color(0xFF00BFFF), size = 56) { viewModel.onBackPressed(onExitApp) }
+                                }
                             }
                         }
                     }
                 }
 
                 Row(modifier = Modifier.align(Alignment.CenterEnd)) {
-                    AnimatedCircleButton(Icons.Filled.Settings, Color.Transparent, themeColors.text, 60) { showMenu = true }
+                    AnimatedCircleButton(Icons.Filled.Settings, Color.Transparent, themeColors.text, 56) { showMenu = true }
                 }
             }
         }
 
         AchievementNotification(state.notificationAchievement, state.language, { viewModel.clearNotification() }, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 16.dp))
+    }
+
+    if (state.showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelExit() },
+            title = { Text(Locales.t("exit_title", state.language)) },
+            text = { Text(Locales.t("exit_msg", state.language)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.saveAndExit(onExitApp) }) {
+                    Text(Locales.t("save_and_exit", state.language), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.exitWithoutSaving(onExitApp) }) {
+                    Text(Locales.t("exit_no_save", state.language), color = Color.Red)
+                }
+            }
+        )
     }
 
     if (showAchievements) {
