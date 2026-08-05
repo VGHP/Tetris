@@ -1,5 +1,6 @@
 package com.example.tetris.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -158,6 +160,7 @@ fun TetrisScreen(viewModel: TetrisViewModel, onExitApp: () -> Unit) {
     var showStartHint by rememberSaveable { mutableStateOf(true) }
 
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current // Получаем контекст для Тоста
 
     BackHandler { viewModel.onBackPressed(onExitApp) }
 
@@ -493,7 +496,11 @@ fun TetrisScreen(viewModel: TetrisViewModel, onExitApp: () -> Unit) {
                                 }
                                 AnimatedCircleButton(Icons.Filled.Refresh, Color(0xFFD50000), size = 56) { viewModel.restartGame() }
                                 if (state.status == GameStatus.PAUSED) {
-                                    AnimatedCircleButton(Icons.Filled.Save, Color(0xFF00BFFF), size = 56) { viewModel.onBackPressed(onExitApp) }
+                                    // Используем новую функцию сохранения и показываем Тост
+                                    AnimatedCircleButton(Icons.Filled.Save, Color(0xFF00BFFF), size = 56) {
+                                        viewModel.saveCurrentGame()
+                                        Toast.makeText(context, Locales.t("game_saved", state.language), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }
                         }

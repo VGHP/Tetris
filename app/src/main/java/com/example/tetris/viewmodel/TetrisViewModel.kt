@@ -87,8 +87,10 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
         val nextPiece = peekNextTetromino()
         _state.value = _state.value.copy(
             status = GameStatus.PLAYING, currentTetromino = firstPiece, nextTetromino = nextPiece,
-            currentShape = firstPiece.shape, currentX = 6, currentY = 0, clearingLines = emptyList()
+            currentShape = firstPiece.shape, currentX = 6, currentY = 0, clearingLines = emptyList(),
+            hasSavedGame = false // Сбрасываем флаг сохраненной игры при старте новой
         )
+        viewModelScope.launch { settingsStore.clearSavedGame() } // Очищаем старое сохранение
         soundManager.playBackgroundMusic(_state.value.theme)
     }
 
@@ -101,7 +103,8 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun resumeGame() {
         if (_state.value.status == GameStatus.PAUSED) {
-            _state.value = _state.value.copy(status = GameStatus.PLAYING)
+            _state.value = _state.value.copy(status = GameStatus.PLAYING, hasSavedGame = false) // Сбрасываем флаг, так как прогресс изменится
+            viewModelScope.launch { settingsStore.clearSavedGame() } // Удаляем старое сохранение, превращая его в "suspend"
             soundManager.resumeBackgroundMusic(_state.value.theme)
         }
     }
@@ -331,20 +334,36 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
         return true
     }
 
-    // логика выхода и сохранения
+    // логика выхода и сохранения игры
 
     fun onBackPressed(onExitApp: () -> Unit) {
         val currentStatus = _state.value.status
-        if (currentStatus == GameStatus.PLAYING || currentStatus == GameStatus.PAUSED) {
+        // проверка сохранения игры
+        if ((currentStatus == GameStatus.PLAYING || currentStatus == GameStatus.PAUSED) && !_state.value.hasSavedGame) {
             pauseGame()
             _state.value = _state.value.copy(showExitDialog = true)
         } else {
+            // просто выход, если уже сохранили игру
             onExitApp()
         }
     }
 
     fun cancelExit() {
         _state.value = _state.value.copy(showExitDialog = false)
+    }
+
+    fun saveCurrentGame() {
+        val s = _state.value
+        viewModelScope.launch {
+            val gridString = s.grid.joinToString(";") { row ->
+                row.joinToString(",") { it?.name ?: "" }
+            }
+            settingsStore.saveGameState(
+                gridString, s.score, s.level, s.linesCleared,
+                s.currentTetromino.name, s.nextTetromino.name
+            )
+            _state.value = _state.value.copy(hasSavedGame = true)
+        }
     }
 
     fun saveAndExit(onExitApp: () -> Unit) {
@@ -397,9 +416,9 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
                 currentX = 6,
                 currentY = 0,
                 status = GameStatus.PLAYING,
-                hasSavedGame = false
+                hasSavedGame = false // после загрузки сбрасываем флаг
             )
-            settingsStore.clearSavedGame()
+            settingsStore.clearSavedGame() // очищаем сохранение после загрузки
             soundManager.playBackgroundMusic(_state.value.theme)
         }
     }

@@ -122,7 +122,8 @@ object Locales {
         "exit_msg" to "Do you want to save your current game?",
         "save_and_exit" to "Save & Exit",
         "exit_no_save" to "Exit Without Saving",
-        "resume_game" to "RESUME GAME"
+        "resume_game" to "RESUME GAME",
+        "game_saved" to "Game saved!"
     )
 
     private val ru = mapOf(
@@ -141,7 +142,8 @@ object Locales {
         "exit_msg" to "Хотите сохранить текущую игру перед выходом?",
         "save_and_exit" to "Сохранить и выйти",
         "exit_no_save" to "Выйти без сохранения",
-        "resume_game" to "ПРОДОЛЖИТЬ ИГРУ"
+        "resume_game" to "ПРОДОЛЖИТЬ ИГРУ",
+        "game_saved" to "Игра сохранена!"
     )
 
     fun getAchievements(lang: AppLanguage, unlockedIds: Set<String>): List<Achievement> {
