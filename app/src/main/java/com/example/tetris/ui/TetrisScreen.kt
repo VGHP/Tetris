@@ -51,6 +51,7 @@ import com.example.tetris.model.*
 import com.example.tetris.viewmodel.TetrisViewModel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 fun Color.shade(percent: Float): Color {
     val r = (this.red + percent).coerceIn(0f, 1f)
@@ -118,7 +119,7 @@ fun AchievementNotification(achievement: Achievement?, lang: AppLanguage, onClea
                         Text(ach.title, color = Color(0xFFFFD700), fontSize = 12.sp)
                     }
                 }
-                LaunchedEffect(ach) { delay(3000); onClear() }
+                LaunchedEffect(ach) { delay(3000.milliseconds); onClear() }
             }
         }
     }
@@ -173,7 +174,7 @@ fun TetrisScreen(viewModel: TetrisViewModel, onExitApp: () -> Unit) {
     LaunchedEffect(state.clearingLines) {
         if (state.clearingLines.isNotEmpty()) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            delay(150)
+            delay(150.milliseconds)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }

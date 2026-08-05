@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 class TetrisViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -126,7 +127,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             while (isActive) {
                 val delayTime = maxOf(100L, 500L - (_state.value.level - 1) * 40L)
-                delay(delayTime)
+                delay(delayTime.milliseconds)
                 if (_state.value.status == GameStatus.PLAYING && !_state.value.isHardDropping && _state.value.clearingLines.isEmpty()) {
                     moveDown()
                 }
@@ -170,7 +171,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             _state.value = _state.value.copy(isHardDropping = true, hardDropsCount = _state.value.hardDropsCount + 1)
             while (isValidMove(_state.value.currentShape, _state.value.currentX, _state.value.currentY + 1)) {
                 _state.value = _state.value.copy(currentY = _state.value.currentY + 1)
-                delay(25)
+                delay(25.milliseconds)
             }
             lockTetromino()
             _state.value = _state.value.copy(isHardDropping = false)
@@ -210,7 +211,7 @@ class TetrisViewModel(application: Application) : AndroidViewModel(application) 
             )
 
             viewModelScope.launch {
-                delay(300)
+                delay(300.milliseconds)
 
                 val finalGrid = newGrid.filterIndexed { index, _ -> index !in linesToClear }.toMutableList()
                 repeat(linesToClear.size) { finalGrid.add(0, MutableList<Tetromino?>(16) { null }) }
