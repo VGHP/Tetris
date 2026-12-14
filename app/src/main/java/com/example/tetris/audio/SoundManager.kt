@@ -1,35 +1,59 @@
 package com.example.tetris.audio
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
 import com.example.tetris.R
 import com.example.tetris.model.AppTheme
 
-class SoundManager(private val context: Context) {
-    private val soundPool = SoundPool.Builder().setMaxStreams(5).build()
+class SoundManager(context: Context) {
+    private val appContext = context.applicationContext
+
+    private val soundPool: SoundPool = SoundPool.Builder()
+        .setMaxStreams(MAX_STREAMS)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        )
+        .build()
+
     private var bgmPlayer: MediaPlayer? = null
     private var currentBgmTheme: AppTheme? = null
+    private var volume: Float = 1.0f
+    private var isGameOverLoaded: Boolean = false
+    private var isReleased: Boolean = false
 
-    private var volume = 1.0f
+    private val soundGameOver: Int
 
-    private val soundGameOver = soundPool.load(context, R.raw.snd_gameover, 1)
+    init {
+        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0 && sampleId == soundGameOver) {
+                isGameOverLoaded = true
+            }
+        }
+        soundGameOver = soundPool.load(appContext, R.raw.snd_gameover, 1)
+    }
 
     fun setVolume(vol: Float) {
-        volume = vol
-        bgmPlayer?.setVolume(vol, vol)
+        volume = vol.coerceIn(0f, 1f)
+        runCatching { bgmPlayer?.setVolume(volume, volume) }
     }
 
     fun playGameOver() {
-        soundPool.play(soundGameOver, volume, volume, 0, 0, 1f)
+        if (isReleased || !isGameOverLoaded || soundGameOver == 0) return
+        soundPool.play(soundGameOver, volume, volume, 1, 0, 1f)
     }
 
     fun playBackgroundMusic(theme: AppTheme) {
-        // если тема та же самая и музыка уже играет, ничего не делаем
-        if (currentBgmTheme == theme && bgmPlayer?.isPlaying == true) return
+        if (isReleased) return
+        if (currentBgmTheme == theme && runCatching { bgmPlayer?.isPlaying == true }.getOrDefault(false)) {
+            return
+        }
 
-        bgmPlayer?.release()
-        bgmPlayer = null
+        releaseBgmPlayer()
         currentBgmTheme = theme
 
         val bgmRes = when (theme) {
@@ -40,29 +64,66 @@ class SoundManager(private val context: Context) {
             AppTheme.CLASSIC -> R.raw.snd_bgm_classic
         }
 
-        bgmPlayer = MediaPlayer.create(context, bgmRes)
-        bgmPlayer?.isLooping = true
-        bgmPlayer?.setVolume(volume, volume)
-        bgmPlayer?.start()
+        bgmPlayer = runCatching {
+            MediaPlayer.create(appContext, bgmRes)?.apply {
+                isLooping = true
+                setVolume(volume, volume)
+                start()
+            }
+        }.getOrNull()
     }
 
     fun pauseBackgroundMusic() {
-        bgmPlayer?.pause()
+        if (isReleased) return
+        runCatching {
+            val player = bgmPlayer ?: return
+            if (player.isPlaying) {
+                player.pause()
+            }
+        }
     }
 
-    // сверяем текущую тему
     fun resumeBackgroundMusic(theme: AppTheme) {
-        if (currentBgmTheme != theme) {
+        if (isReleased) return
+        val player = bgmPlayer
+        if (currentBgmTheme != theme || player == null) {
             playBackgroundMusic(theme)
         } else {
-            bgmPlayer?.start()
+            runCatching {
+                if (!player.isPlaying) {
+                    player.setVolume(volume, volume)
+                    player.start()
+                }
+            }.onFailure {
+                playBackgroundMusic(theme)
+            }
         }
     }
 
     fun stopBackgroundMusic() {
-        bgmPlayer?.stop()
-        bgmPlayer?.release()
-        bgmPlayer = null
+        releaseBgmPlayer()
         currentBgmTheme = null
+    }
+
+    fun release() {
+        if (isReleased) return
+        isReleased = true
+        stopBackgroundMusic()
+        runCatching { soundPool.release() }
+    }
+
+    private fun releaseBgmPlayer() {
+        val player = bgmPlayer ?: return
+        bgmPlayer = null
+        runCatching {
+            if (player.isPlaying) {
+                player.stop()
+            }
+        }
+        runCatching { player.release() }
+    }
+
+    private companion object {
+        const val MAX_STREAMS = 5
     }
 }

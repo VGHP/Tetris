@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": false,
+      ".write": false,
+      "$roomCode": {
+        ".read": "auth != null && $roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+        ".write": "auth != null && $roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && ((!data.exists() && newData.exists() && newData.hasChildren(['host', 'status', 'seed', 'createdAt']) && newData.child('host').val() === auth.uid && newData.child('status').val() === 'waiting' && !newData.child('guest').exists()) || (data.exists() && newData.exists() && data.child('status').val() === 'waiting' && !data.child('guest').exists() && data.child('host').val() !== auth.uid && newData.child('host').val() === data.child('host').val() && newData.child('seed').val() === data.child('seed').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('guest').val() === auth.uid && newData.child('status').val() === 'playing') || (data.exists() && !newData.exists() && data.child('host').val() === auth.uid))",
+        "host": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "guest": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+        },
+        "status": {
+          ".write": "auth != null && (data.parent().child('host').val() === auth.uid || data.parent().child('guest').val() === auth.uid) && data.val() === 'playing' && newData.val() === 'finished'",
+          ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished')"
+        },
+        "seed": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2147483647"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('host').val() === auth.uid || data.parent().parent().child('guest').val() === auth.uid)",
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+            },
+            "lines": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+            },
+            "level": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000"
+            },
+            "alive": {
+              ".validate": "newData.isBoolean()"
+            },
+            "connected": {
+              ".validate": "newData.isBoolean()"
+            },
+            "garbageSent": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000 && (!data.exists() || newData.val() >= data.val())"
+            },
+            "board": {
+              ".validate": "newData.isString() && newData.val().length === 384 && newData.val().matches(/^[.IJLOSTZG]{384}$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

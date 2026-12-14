@@ -1,6 +1,6 @@
 # Tetris
 
-An Android application implementing the core mechanics of Tetris, utilizing Jetpack Compose for UI and custom 2D rendering.
+An Android application implementing Tetris using Jetpack Compose and custom 2D Canvas rendering.
 
 ## Tech Stack
 * **Min SDK:** 29
@@ -9,32 +9,29 @@ An Android application implementing the core mechanics of Tetris, utilizing Jetp
 * **UI Framework:** Jetpack Compose (Material 3, Canvas API)
 * **Concurrency:** Kotlin Coroutines, StateFlow
 * **Persistence:** AndroidX DataStore (Preferences)
-* **Architecture:** MVVM
+* **Multiplayer Matchmaking:** Firebase Anonymous Auth & Realtime Database (opt-in)
+* **Architecture:** MVVM + pure domain engine (`TetrisEngine`)
 
-## Core Components & Features
-* **State Management:** Unidirectional data flow. Game logic and UI state are encapsulated within `TetrisViewModel`, which exposes a single `StateFlow<GameState>`.
-* **Custom Rendering:** The grid, tetrominoes, and visual effects (e.g., drop trails, clear line animations, ghost pieces) are rendered exclusively via the Compose `Canvas` API using calculated pixel offsets.
-* **Input Handling:** Implemented via Compose pointer input modifiers:
-  * `detectTapGestures`: Triggers matrix rotation.
-  * `detectDragGestures`: Calculates horizontal drag distance for X-axis piece translation, and vertical velocity/distance thresholds for instant hard drops.
-* **Theming Engine:** 5 rendering configurations (Neon, Nyan Cat, Retro, Classic, Minimal). Themes dynamically swap color matrices (`ThemeColors`) and specific `Canvas` drawing routines (e.g., gradient backgrounds, shadow bevels) at runtime.
-* **Audio & Haptics:** `SoundManager` utilizes `MediaPlayer` for looping background music and `SoundPool` for low-latency SFX. `HapticFeedback` is integrated for matrix interactions and state changes.
-* **Data Persistence:** `SettingsStore` provides asynchronous read/write operations via `DataStore` to persist the high score, application settings (volume, theme, language), and a `Set<String>` of unlocked achievement IDs.
-* **Splash Screen:** A `Canvas`-based progress indicator driven by Compose `animateFloatAsState` and `tween` animation specifications.
+## Core Features
+* **Unidirectional State Management:** `TetrisViewModel` orchestrates game loops, persistence, audio, and multiplayer via `StateFlow<GameState>`.
+* **Pure Game Engine:** `TetrisEngine` encapsulates collision detection, wall-kick rotation, ghost projection, line clearing, serialization validation, and achievement evaluation.
+* **Custom Canvas Rendering:** Dedicated `TetrisBoard` composable with 5 visual themes (Neon, Nyan Cat, Retro, Classic, Minimal), drop trails, clear animations, and next-piece preview.
+* **Audio & Haptics:** `SoundManager` wraps `MediaPlayer` and `SoundPool` with proper lifecycle cleanup and automatic pause when backgrounded.
+* **Local Persistence:** `SettingsStore` persists preferences, high scores, unlocked achievements, and saved game snapshots locally via DataStore.
 
-## Project Structure
-* `ui/`: Compose screen definitions (`TetrisScreen`, `SplashScreen`) and custom `DrawScope` extensions.
-* `viewmodel/`: `TetrisViewModel` containing the game loop ticker, collision detection algorithms, and state mutations.
-* `model/`: Domain data classes (`GameState`, `Achievement`), enums (`Tetromino`, `AppTheme`), and `ThemeConfig`.
-* `data/`: `SettingsStore` (DataStore implementation).
-* `audio/`: `SoundManager` (MediaPlayer/SoundPool wrapper).
+## Security & Privacy
+* **Zero Background Telemetry:** Firebase Analytics, ADID collection, Crashlytics, and Performance monitoring are explicitly disabled in `AndroidManifest.xml`.
+* **Opt-In Networking:** Firebase Authentication is initialized lazily only when the user opens multiplayer actions; offline play produces no network traffic.
+* **Local Data Isolation:** `android:allowBackup="false"` and explicit exclusion rules in `backup_rules.xml` and `data_extraction_rules.xml` prevent local preferences and saves from being uploaded to cloud backups or transferred off-device.
+* **Transport Security:** `network_security_config.xml` enforces HTTPS-only traffic (`cleartextTrafficPermitted="false"`) and trusts only system CAs.
+* **Hardened Multiplayer PvP:** Cryptographically random 6-character room codes (`SecureRandom`), deterministic shared piece seed, live opponent mini-board and score sync, garbage line attacks with counter-cancellation, disconnect/victory handling (`onDisconnect`), atomic Firebase transactions, and strict per-player rules in `database.rules.json`.
 
-## Build Instructions
+## Setup & Build Instructions
 1. Clone the repository.
-2. Open the project in Android Studio.
-3. Ensure JDK 17 is configured in the Gradle settings.
-4. Build and deploy to an Android device or emulator running API 29 or higher.
+2. Copy `app/google-services.json.example` to `app/google-services.json` and fill in your Firebase project configuration (the real file is ignored by Git).
+3. Deploy `database.rules.json` to your Firebase Realtime Database and enable Anonymous Authentication in Firebase Console.
+4. Open the project in Android Studio with JDK 17 and build/run on an Android device or emulator (API 29+).
 
 ## License
 
-Distributed under the [MIT License](LICENSE).
+Distributed under the [MIT License](LICENSE). Audio tracks are sourced from open free-to-distribute collections, and the splash artwork was created and edited specifically for this project.

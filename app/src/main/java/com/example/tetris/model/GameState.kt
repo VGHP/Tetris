@@ -3,6 +3,8 @@ package com.example.tetris.model
 enum class GameStatus { START_SCREEN, PLAYING, PAUSED, GAME_OVER }
 enum class AppTheme { NEON, NYANCAT, RETRO, CLASSIC, MINIMAL }
 enum class AppLanguage { EN, RU }
+enum class MultiplayerState { INACTIVE, CHOOSING, WAITING_FOR_OPPONENT, PLAYING_NETWORK }
+enum class MultiplayerResult { NONE, VICTORY, DEFEAT, OPPONENT_LEFT }
 
 data class Achievement(
     val id: Int,
@@ -11,16 +13,23 @@ data class Achievement(
     val isUnlocked: Boolean = false
 )
 
+data class OpponentState(
+    val score: Int = 0,
+    val linesCleared: Int = 0,
+    val level: Int = 1,
+    val alive: Boolean = true,
+    val connected: Boolean = true,
+    val grid: List<List<BoardCell?>> = GameState.emptyGrid()
+)
+
 data class GameState(
-    val grid: List<List<Tetromino?>> = List(24) { List(16) { null } },
+    val grid: List<List<BoardCell?>> = emptyGrid(),
     val currentTetromino: Tetromino = Tetromino.T,
     val nextTetromino: Tetromino = Tetromino.I,
-    val currentShape: Array<IntArray> = Tetromino.T.shape,
-    val currentX: Int = 6,
+    val currentShape: List<List<Int>> = Tetromino.T.shape,
+    val currentX: Int = GameConfig.spawnXFor(Tetromino.T.shape),
     val currentY: Int = 0,
-
     val clearingLines: List<Int> = emptyList(),
-
     val score: Int = 0,
     val highScore: Int = 0,
     val level: Int = 1,
@@ -28,76 +37,27 @@ data class GameState(
     val status: GameStatus = GameStatus.START_SCREEN,
     val isHardDropping: Boolean = false,
     val notificationAchievement: Achievement? = null,
-
     val hardDropsCount: Int = 0,
     val piecesPlaced: Int = 0,
     val rotationsCount: Int = 0,
-
+    val sessionAchievementsUnlocked: Int = 0,
     val volume: Float = 1.0f,
     val theme: AppTheme = AppTheme.NEON,
     val language: AppLanguage = AppLanguage.EN,
-
-    val achievements: List<Achievement> = emptyList(),
-
-    // поля для сохранения игры
+    val achievements: List<Achievement> = Locales.getAchievements(AppLanguage.EN, emptySet()),
+    val gameHistory: List<GameHistoryEntry> = emptyList(),
     val showExitDialog: Boolean = false,
-    val hasSavedGame: Boolean = false
+    val hasSavedGame: Boolean = false,
+    val multiplayerState: MultiplayerState = MultiplayerState.INACTIVE,
+    val multiplayerResult: MultiplayerResult = MultiplayerResult.NONE,
+    val roomCode: String = "",
+    val isHost: Boolean = false,
+    val pendingGarbage: Int = 0,
+    val opponent: OpponentState = OpponentState()
 ) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-        other as GameState
-        if (grid != other.grid) return false
-        if (currentTetromino != other.currentTetromino) return false
-        if (nextTetromino != other.nextTetromino) return false
-        if (!currentShape.contentDeepEquals(other.currentShape)) return false
-        if (currentX != other.currentX) return false
-        if (currentY != other.currentY) return false
-        if (clearingLines != other.clearingLines) return false
-        if (score != other.score) return false
-        if (highScore != other.highScore) return false
-        if (level != other.level) return false
-        if (linesCleared != other.linesCleared) return false
-        if (status != other.status) return false
-        if (isHardDropping != other.isHardDropping) return false
-        if (notificationAchievement != other.notificationAchievement) return false
-        if (hardDropsCount != other.hardDropsCount) return false
-        if (piecesPlaced != other.piecesPlaced) return false
-        if (rotationsCount != other.rotationsCount) return false
-        if (volume != other.volume) return false
-        if (theme != other.theme) return false
-        if (language != other.language) return false
-        if (achievements != other.achievements) return false
-        if (showExitDialog != other.showExitDialog) return false
-        if (hasSavedGame != other.hasSavedGame) return false
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = grid.hashCode()
-        result = 31 * result + currentTetromino.hashCode()
-        result = 31 * result + nextTetromino.hashCode()
-        result = 31 * result + currentShape.contentDeepHashCode()
-        result = 31 * result + currentX
-        result = 31 * result + currentY
-        result = 31 * result + clearingLines.hashCode()
-        result = 31 * result + score
-        result = 31 * result + highScore
-        result = 31 * result + level
-        result = 31 * result + linesCleared
-        result = 31 * result + status.hashCode()
-        result = 31 * result + isHardDropping.hashCode()
-        result = 31 * result + (notificationAchievement?.hashCode() ?: 0)
-        result = 31 * result + hardDropsCount
-        result = 31 * result + piecesPlaced
-        result = 31 * result + rotationsCount
-        result = 31 * result + volume.hashCode()
-        result = 31 * result + theme.hashCode()
-        result = 31 * result + language.hashCode()
-        result = 31 * result + achievements.hashCode()
-        result = 31 * result + showExitDialog.hashCode()
-        result = 31 * result + hasSavedGame.hashCode()
-        return result
+    companion object {
+        fun emptyGrid(): List<List<BoardCell?>> =
+            List(GameConfig.BOARD_ROWS) { List(GameConfig.BOARD_COLS) { null } }
     }
 }
 
@@ -107,12 +67,25 @@ object Locales {
     }
 
     private val en = mapOf(
-        "score" to "SCORE", "level" to "LEVEL", "record" to "RECORD", "lines" to "LINES",
-        "achievements" to "Achievements", "settings" to "Settings", "close" to "Close",
-        "start_game" to "START GAME", "pause" to "PAUSE", "game_over" to "GAME OVER",
-        "ach_unlocked" to "Achievement Unlocked!", "volume" to "Volume",
-        "theme" to "Theme", "theme_classic" to "Classic", "theme_neon" to "Neon",
-        "theme_retro" to "Retro", "theme_minimal" to "Minimal", "theme_nyancat" to "Nyan Cat",
+        "score" to "SCORE",
+        "level" to "LEVEL",
+        "record" to "RECORD",
+        "lines" to "LINES",
+        "achievements" to "Achievements",
+        "settings" to "Settings",
+        "close" to "Close",
+        "start_game" to "START GAME",
+        "tap_to_start" to "Tap to start",
+        "pause" to "PAUSE",
+        "game_over" to "GAME OVER",
+        "ach_unlocked" to "Achievement Unlocked!",
+        "volume" to "Volume",
+        "theme" to "Theme",
+        "theme_classic" to "Classic",
+        "theme_neon" to "Neon",
+        "theme_retro" to "Retro",
+        "theme_minimal" to "Minimal",
+        "theme_nyancat" to "Nyan Cat",
         "lang" to "Language",
         "how_to_play" to "How to Play",
         "rule_tap" to "Tap — Rotate piece",
@@ -123,16 +96,77 @@ object Locales {
         "save_and_exit" to "Save & Exit",
         "exit_no_save" to "Exit Without Saving",
         "resume_game" to "RESUME GAME",
-        "game_saved" to "Game saved!"
+        "game_saved" to "Game saved!",
+        "multiplayer" to "Multiplayer",
+        "create_room" to "Create Room",
+        "join_room" to "Join Room",
+        "enter_code" to "Enter 6-character code",
+        "waiting_opponent" to "Waiting for opponent...",
+        "room_code" to "Room Code:",
+        "opponent" to "OPPONENT",
+        "incoming" to "INCOMING",
+        "victory" to "VICTORY!",
+        "defeat" to "DEFEAT",
+        "opponent_left" to "OPPONENT LEFT — YOU WIN!",
+        "you" to "YOU",
+        "leave_match" to "Leave Match",
+        "back_to_menu" to "Back to Menu",
+        "nav_menu" to "Menu",
+        "nav_pvp" to "PvP",
+        "nav_history" to "History",
+        "nav_awards" to "Awards",
+        "nav_settings" to "Settings",
+        "action_play" to "Play",
+        "action_continue" to "Continue",
+        "action_new_game" to "New",
+        "action_resume" to "Resume",
+        "action_save" to "Save",
+        "action_restart" to "Restart",
+        "action_pause" to "Pause",
+        "action_leave" to "Leave",
+        "action_menu" to "Menu",
+        "history_title" to "Game History",
+        "history_all" to "All",
+        "history_solo" to "Solo",
+        "history_pvp" to "PvP",
+        "history_empty" to "No completed games yet",
+        "history_clear" to "Clear",
+        "outcome_completed" to "Finished",
+        "outcome_victory" to "Win",
+        "outcome_defeat" to "Loss",
+        "outcome_opponent_left" to "Win (Left)",
+        "outcome_abandoned" to "Left",
+        "history_lvl_short" to "LVL",
+        "history_ach_short" to "Ach",
+        "error_auth" to "Authentication failed. Please try again.",
+        "error_network" to "Network error. Check your connection.",
+        "error_room_create" to "Could not create room. Please try again.",
+        "error_room_not_found" to "Room not found",
+        "error_room_full" to "Room is full or game already started",
+        "error_invalid_code" to "Invalid room code format",
+        "error_self_join" to "Cannot join your own room"
     )
 
     private val ru = mapOf(
-        "score" to "СЧЕТ", "level" to "УРОВЕНЬ", "record" to "РЕКОРД", "lines" to "ЛИНИИ",
-        "achievements" to "Достижения", "settings" to "Настройки", "close" to "Закрыть",
-        "start_game" to "НАЧАТЬ ИГРУ", "pause" to "ПАУЗА", "game_over" to "ИГРА ОКОНЧЕНА",
-        "ach_unlocked" to "Достижение открыто!", "volume" to "Громкость",
-        "theme" to "Тема", "theme_classic" to "Классика", "theme_neon" to "Неон",
-        "theme_retro" to "Ретро", "theme_minimal" to "Минимализм", "theme_nyancat" to "Nyan Cat",
+        "score" to "СЧЕТ",
+        "level" to "УРОВЕНЬ",
+        "record" to "РЕКОРД",
+        "lines" to "ЛИНИИ",
+        "achievements" to "Достижения",
+        "settings" to "Настройки",
+        "close" to "Закрыть",
+        "start_game" to "НАЧАТЬ ИГРУ",
+        "tap_to_start" to "Нажмите, чтобы начать",
+        "pause" to "ПАУЗА",
+        "game_over" to "ИГРА ОКОНЧЕНА",
+        "ach_unlocked" to "Достижение открыто!",
+        "volume" to "Громкость",
+        "theme" to "Тема",
+        "theme_classic" to "Классика",
+        "theme_neon" to "Неон",
+        "theme_retro" to "Ретро",
+        "theme_minimal" to "Минимализм",
+        "theme_nyancat" to "Nyan Cat",
         "lang" to "Язык",
         "how_to_play" to "Управление",
         "rule_tap" to "Тап по экрану — Поворот",
@@ -143,12 +177,113 @@ object Locales {
         "save_and_exit" to "Сохранить и выйти",
         "exit_no_save" to "Выйти без сохранения",
         "resume_game" to "ПРОДОЛЖИТЬ ИГРУ",
-        "game_saved" to "Игра сохранена!"
+        "game_saved" to "Игра сохранена!",
+        "multiplayer" to "Сетевая игра",
+        "create_room" to "Создать комнату",
+        "join_room" to "Подключиться",
+        "enter_code" to "Введите 6-значный код",
+        "waiting_opponent" to "Ожидание соперника...",
+        "room_code" to "Код комнаты:",
+        "opponent" to "СОПЕРНИК",
+        "incoming" to "АТАКА",
+        "victory" to "ПОБЕДА!",
+        "defeat" to "ПОРАЖЕНИЕ",
+        "opponent_left" to "СОПЕРНИК ВЫШЕЛ — ПОБЕДА!",
+        "you" to "ВЫ",
+        "leave_match" to "Покинуть матч",
+        "back_to_menu" to "В меню",
+        "nav_menu" to "Меню",
+        "nav_pvp" to "PvP",
+        "nav_history" to "История",
+        "nav_awards" to "Награды",
+        "nav_settings" to "Настройки",
+        "action_play" to "Играть",
+        "action_continue" to "Продолжить",
+        "action_new_game" to "Новая",
+        "action_resume" to "Играть",
+        "action_save" to "Сохранить",
+        "action_restart" to "Заново",
+        "action_pause" to "Пауза",
+        "action_leave" to "Выйти",
+        "action_menu" to "Меню",
+        "history_title" to "История игр",
+        "history_all" to "Все",
+        "history_solo" to "Соло",
+        "history_pvp" to "PvP",
+        "history_empty" to "Завершённых игр пока нет",
+        "history_clear" to "Очистить",
+        "outcome_completed" to "Завершена",
+        "outcome_victory" to "Победа",
+        "outcome_defeat" to "Поражение",
+        "outcome_opponent_left" to "Победа (выход)",
+        "outcome_abandoned" to "Выход",
+        "history_lvl_short" to "УР.",
+        "history_ach_short" to "Дост.",
+        "error_auth" to "Ошибка авторизации. Попробуйте ещё раз.",
+        "error_network" to "Ошибка сети. Проверьте подключение.",
+        "error_room_create" to "Не удалось создать комнату. Попробуйте ещё раз.",
+        "error_room_not_found" to "Комната не найдена",
+        "error_room_full" to "Комната занята или игра уже идёт",
+        "error_invalid_code" to "Неверный формат кода комнаты",
+        "error_self_join" to "Нельзя подключиться к собственной комнате"
+    )
+
+    private val enAchievements = listOf(
+        "First Blood" to "Clear 1 line",
+        "Apprentice" to "Clear 10 lines",
+        "Master" to "Clear 50 lines",
+        "Grandmaster" to "Clear 100 lines",
+        "Warm Up" to "Reach level 2",
+        "Getting Into It" to "Reach level 5",
+        "Esports Pro" to "Reach level 10",
+        "Speed of Light" to "Reach level 15",
+        "First Money" to "Score 1,000",
+        "Rich" to "Score 10,000",
+        "Oligarch" to "Score 50,000",
+        "Champion" to "Score 100,000",
+        "Double Strike" to "Clear 2 lines at once",
+        "Triple Threat" to "Clear 3 lines at once",
+        "TETRIS!" to "Clear 4 lines at once",
+        "Meteor Shower" to "Perform 10 Hard Drops",
+        "Builder" to "Place 50 pieces",
+        "Architect" to "Place 200 pieces",
+        "Perfect Clear" to "Clear the entire board",
+        "Spin Lover" to "Rotate pieces 100 times"
+    )
+
+    private val ruAchievements = listOf(
+        "Первая кровь" to "Сожги 1 линию",
+        "Ученик" to "Сожги 10 линий",
+        "Мастер" to "Сожги 50 линий",
+        "Грандмастер" to "Сожги 100 линий",
+        "Разминка" to "Достигни 2 уровня",
+        "Втягиваемся" to "Достигни 5 уровня",
+        "Киберспортсмен" to "Достигни 10 уровня",
+        "Скорость света" to "Достигни 15 уровня",
+        "Первые деньги" to "Набери 1,000 очков",
+        "Богач" to "Набери 10,000 очков",
+        "Олигарх" to "Набери 50,000 очков",
+        "Чемпион" to "Набери 100,000 очков",
+        "Двойной удар" to "Уничтожь 2 линии разом",
+        "Тройная угроза" to "Уничтожь 3 линии разом",
+        "ТЕТРИС!" to "Уничтожь 4 линии разом",
+        "Метеоритный дождь" to "Сделай 10 Hard Drops",
+        "Строитель" to "Поставь 50 фигур",
+        "Архитектор" to "Поставь 200 фигур",
+        "Идеальная чистота" to "Очисти поле полностью",
+        "Любитель крутиться" to "Поверни фигуру 100 раз"
     )
 
     fun getAchievements(lang: AppLanguage, unlockedIds: Set<String>): List<Achievement> {
-        val titles = if (lang == AppLanguage.RU) listOf("Первая кровь", "Ученик", "Мастер", "Грандмастер", "Разминка", "Втягиваемся", "Киберспортсмен", "Скорость света", "Первые деньги", "Богач", "Олигарх", "Чемпион", "Двойной удар", "Тройная угроза", "ТЕТРИС!", "Метеоритный дождь", "Строитель", "Архитектор", "Идеальная чистота", "Любитель крутиться") else listOf("First Blood", "Apprentice", "Master", "Grandmaster", "Warm Up", "Getting Into It", "Esports Pro", "Speed of Light", "First Money", "Rich", "Oligarch", "Champion", "Double Strike", "Triple Threat", "TETRIS!", "Meteor Shower", "Builder", "Architect", "Perfect Clear", "Spin Lover")
-        val descs = if (lang == AppLanguage.RU) listOf("Сожги 1 линию", "Сожги 10 линий", "Сожги 50 линий", "Сожги 100 линий", "Достигни 2 уровня", "Достигни 5 уровня", "Достигни 10 уровня", "Достигни 15 уровня", "Набери 1,000 очков", "Набери 10,000 очков", "Набери 50,000 очков", "Набери 100,000 очков", "Уничтожь 2 линии разом", "Уничтожь 3 линии разом", "Уничтожь 4 линии разом", "Сделай 10 Hard Drops", "Поставь 50 фигур", "Поставь 200 фигур", "Очисти поле полностью", "Поверни фигуру 100 раз") else listOf("Clear 1 line", "Clear 10 lines", "Clear 50 lines", "Clear 100 lines", "Reach level 2", "Reach level 5", "Reach level 10", "Reach level 15", "Score 1,000", "Score 10,000", "Score 50,000", "Score 100,000", "Clear 2 lines at once", "Clear 3 lines at once", "Clear 4 lines at once", "Perform 10 Hard Drops", "Place 50 pieces", "Place 200 pieces", "Clear the entire board", "Rotate pieces 100 times")
-        return List(20) { i -> Achievement(i + 1, titles[i], descs[i], unlockedIds.contains((i + 1).toString())) }
+        val entries = if (lang == AppLanguage.RU) ruAchievements else enAchievements
+        return entries.mapIndexed { index, (title, description) ->
+            val id = index + 1
+            Achievement(
+                id = id,
+                title = title,
+                description = description,
+                isUnlocked = id.toString() in unlockedIds
+            )
+        }
     }
 }

@@ -1,11 +1,28 @@
 package com.example.tetris.ui
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,9 +38,9 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(onSplashFinished: () -> Unit) {
-    var progress by remember { mutableStateOf(0f) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    val latestOnFinished by rememberUpdatedState(onSplashFinished)
 
-    // Анимация заполнения прогресса
     LaunchedEffect(Unit) {
         animate(
             initialValue = 0f,
@@ -33,14 +50,13 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             progress = value
         }
         delay(200)
-        onSplashFinished()
+        latestOnFinished()
     }
 
-    // Бесконечная анимация пульсации для последнего кубика
     val infiniteTransition = rememberInfiniteTransition(label = "splashPulsing")
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f, // Минимальная яркость
-        targetValue = 1f,    // Максимальная яркость
+        initialValue = 0.4f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
@@ -48,11 +64,13 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
         label = "pulseAlphaAnim"
     )
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
         Image(
             painter = painterResource(id = R.drawable.splash_bg),
-            contentDescription = "Splash Background",
+            contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
@@ -65,21 +83,18 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                 .height(18.dp)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val blockGap = 6.dp.toPx() // Уменьшили отступы
-                val blockSize = size.height * 0.7f // Кубики занимают 70% высоты трека
+                val blockGap = 6.dp.toPx()
+                val blockSize = size.height * 0.7f
+                if (blockSize <= 0f) return@Canvas
 
-                // Рассчитываем количество кубиков
-                val totalBlocks = (size.width / (blockSize + blockGap)).toInt()
-                // Сколько кубиков уже заполнено
+                val totalBlocks = (size.width / (blockSize + blockGap)).toInt().coerceAtLeast(1)
                 val activeBlocks = (totalBlocks * progress).toInt()
 
-                // Отрисовка всех ячеек
                 for (i in 0 until totalBlocks) {
                     val blockX = i * (blockSize + blockGap)
                     val blockY = (size.height - blockSize) / 2f
 
                     if (i < activeBlocks) {
-                        // активный блок
                         val colorRatio = i.toFloat() / totalBlocks.toFloat()
                         val baseColor = Color(
                             red = 1f - colorRatio,
@@ -87,7 +102,6 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                             blue = 1f
                         )
 
-                        // тень
                         drawRoundRect(
                             color = baseColor.copy(alpha = 0.3f),
                             topLeft = Offset(blockX, blockY),
@@ -95,8 +109,6 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                             cornerRadius = CornerRadius(3f, 3f),
                             style = Stroke(width = 6f)
                         )
-
-                        // кубик
                         drawRoundRect(
                             color = baseColor,
                             topLeft = Offset(blockX, blockY),
@@ -105,23 +117,22 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                         )
 
                         if (i == activeBlocks - 1) {
+                            val haloOffset = 2.dp.toPx()
                             drawRoundRect(
-                                color = Color(0xFF00FFFF).copy(alpha = pulseAlpha * 0.5f), // Циан
-                                topLeft = Offset(blockX - 2.dp.toPx(), blockY - 2.dp.toPx()), // Вылезает за края
-                                size = Size(blockSize + 4.dp.toPx(), blockSize + 4.dp.toPx()),
+                                color = Color(0xFF00FFFF).copy(alpha = pulseAlpha * 0.5f),
+                                topLeft = Offset(blockX - haloOffset, blockY - haloOffset),
+                                size = Size(blockSize + haloOffset * 2f, blockSize + haloOffset * 2f),
                                 cornerRadius = CornerRadius(5f, 5f),
                                 style = Stroke(width = 10f)
                             )
                             drawRoundRect(
                                 color = Color.White.copy(alpha = pulseAlpha * 0.8f),
-                                topLeft = Offset(blockX + blockSize/4, blockY + blockSize/4),
-                                size = Size(blockSize/2, blockSize/2),
+                                topLeft = Offset(blockX + blockSize / 4f, blockY + blockSize / 4f),
+                                size = Size(blockSize / 2f, blockSize / 2f),
                                 cornerRadius = CornerRadius(2f, 2f)
                             )
                         }
-
                     } else {
-                        // подложка
                         drawRoundRect(
                             color = Color.White.copy(alpha = 0.15f),
                             topLeft = Offset(blockX, blockY),
