@@ -59,7 +59,11 @@ object GameHistoryCodec {
         val mode = runCatching { GameMode.valueOf(parts[3]) }.getOrNull() ?: return null
         val outcome = runCatching { MatchOutcome.valueOf(parts[4]) }.getOrNull() ?: return null
         val score = parts[5].toIntOrNull()?.coerceAtLeast(0) ?: return null
-        val opponentScore = if (parts[6].isEmpty()) null else parts[6].toIntOrNull()?.coerceAtLeast(0)
+        val opponentScore = if (parts[6].isEmpty()) {
+            null
+        } else {
+            parts[6].toIntOrNull()?.coerceAtLeast(0) ?: return null
+        }
         val level = parts[7].toIntOrNull()?.coerceAtLeast(1) ?: return null
         val lines = parts[8].toIntOrNull()?.coerceAtLeast(0) ?: return null
         val achievements = parts[9].toIntOrNull()?.coerceAtLeast(0) ?: return null

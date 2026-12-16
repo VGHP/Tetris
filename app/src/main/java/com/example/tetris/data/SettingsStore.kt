@@ -28,7 +28,8 @@ data class AppPreferences(
     val theme: AppTheme,
     val language: AppLanguage,
     val hasSavedGame: Boolean,
-    val gameHistory: List<GameHistoryEntry>
+    val gameHistory: List<GameHistoryEntry>,
+    val playerNickname: String
 )
 
 data class SavedGameData(
@@ -58,7 +59,13 @@ class SettingsStore(context: Context) {
     suspend fun loadAppPreferences(): AppPreferences {
         val prefs = safeData.first()
         val theme = prefs[THEME_KEY]
-            ?.let { name -> runCatching { AppTheme.valueOf(name) }.getOrNull() }
+            ?.let { name ->
+                when (name) {
+                    "CLASSIC" -> AppTheme.MARIO
+                    "MINIMAL" -> AppTheme.ANIME
+                    else -> runCatching { AppTheme.valueOf(name) }.getOrNull()
+                }
+            }
             ?: AppTheme.NEON
         val language = prefs[LANGUAGE_KEY]
             ?.let { name -> runCatching { AppLanguage.valueOf(name) }.getOrNull() }
@@ -71,7 +78,8 @@ class SettingsStore(context: Context) {
             theme = theme,
             language = language,
             hasSavedGame = prefs[HAS_SAVED_GAME_KEY] ?: false,
-            gameHistory = GameHistoryCodec.decode(prefs[GAME_HISTORY_KEY].orEmpty())
+            gameHistory = GameHistoryCodec.decode(prefs[GAME_HISTORY_KEY].orEmpty()),
+            playerNickname = prefs[PLAYER_NICKNAME_KEY].orEmpty()
         )
     }
 
@@ -145,6 +153,10 @@ class SettingsStore(context: Context) {
         dataStore.edit { it[LANGUAGE_KEY] = language.name }
     }
 
+    suspend fun savePlayerNickname(nickname: String) {
+        dataStore.edit { it[PLAYER_NICKNAME_KEY] = nickname }
+    }
+
     suspend fun saveGameState(data: SavedGameData) {
         dataStore.edit { prefs ->
             prefs[SAVED_GRID_KEY] = data.gridSerialized
@@ -184,6 +196,7 @@ class SettingsStore(context: Context) {
         val THEME_KEY = stringPreferencesKey("theme")
         val LANGUAGE_KEY = stringPreferencesKey("language")
         val GAME_HISTORY_KEY = stringPreferencesKey("game_history")
+        val PLAYER_NICKNAME_KEY = stringPreferencesKey("player_nickname")
 
         val SAVED_GRID_KEY = stringPreferencesKey("saved_grid")
         val SAVED_SCORE_KEY = intPreferencesKey("saved_score")

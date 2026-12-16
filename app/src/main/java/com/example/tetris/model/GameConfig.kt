@@ -11,10 +11,21 @@ object GameConfig {
     const val HARD_DROP_STEP_DELAY_MS = 25L
     const val LINE_CLEAR_ANIMATION_MS = 300L
     const val ACHIEVEMENT_TOAST_DURATION_MS = 3000L
+    const val POWERUP_BANNER_DURATION_MS = 3000L
+    const val EFFECT_PULSE_DURATION_MS = 1300L
 
     const val POINTS_PER_LEVEL = 1000
+    const val SCORE_BOOST_PER_LEVEL = 250
     const val MAX_GARBAGE_PER_WAVE = 12
     const val MAX_PENDING_GARBAGE = 16
+    const val MAX_SHIELDS = 2
+
+    const val POWERUP_SPAWN_CHANCE_PERCENT = 24
+    const val POWERUP_MIN_PIECE_COOLDOWN = 3
+    const val MAX_ACTIVE_BOARD_POWERUPS = 3
+
+    const val MIN_PVP_PLAYERS = 2
+    const val MAX_PVP_PLAYERS = 4
 
     const val ROOM_CODE_LENGTH = 6
     const val ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -44,9 +55,15 @@ object GameConfig {
         return base + bonus
     }
 
-    fun dropDelayForLevel(level: Int): Long {
+    fun dropDelayForLevel(level: Int, turboActive: Boolean = false, slowMoActive: Boolean = false): Long {
         val safeLevel = level.coerceAtLeast(1)
-        return maxOf(MIN_DROP_DELAY_MS, BASE_DROP_DELAY_MS - (safeLevel - 1) * LEVEL_SPEED_STEP_MS)
+        val base = maxOf(MIN_DROP_DELAY_MS, BASE_DROP_DELAY_MS - (safeLevel - 1) * LEVEL_SPEED_STEP_MS)
+        val modified = when {
+            turboActive && !slowMoActive -> (base * 0.58f).toLong()
+            slowMoActive && !turboActive -> (base * 1.9f).toLong()
+            else -> base
+        }
+        return modified.coerceIn(70L, 1200L)
     }
 
     fun levelForScore(score: Int): Int {

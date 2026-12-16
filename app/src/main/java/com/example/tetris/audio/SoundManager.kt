@@ -59,9 +59,9 @@ class SoundManager(context: Context) {
         val bgmRes = when (theme) {
             AppTheme.NYANCAT -> R.raw.snd_nyancat
             AppTheme.RETRO -> R.raw.snd_bgm_retro
-            AppTheme.MINIMAL -> R.raw.snd_minimal
+            AppTheme.ANIME -> R.raw.snd_minimal
             AppTheme.NEON -> R.raw.snd_bgm_neon
-            AppTheme.CLASSIC -> R.raw.snd_bgm_classic
+            AppTheme.MARIO -> R.raw.snd_bgm_classic
         }
 
         bgmPlayer = runCatching {

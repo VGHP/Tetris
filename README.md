@@ -1,37 +1,129 @@
-# Tetris
+# 🎮 Tetris Neon PvP
 
-An Android application implementing Tetris using Jetpack Compose and custom 2D Canvas rendering.
+![Platform](https://img.shields.io/badge/Platform-Android%20(API%2029%2B)-00F0FF?style=for-the-badge&logo=android&logoColor=06101C)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-9D4EDD?style=for-the-badge&logo=kotlin&logoColor=white)
+![Multiplayer](https://img.shields.io/badge/PvP-2%20%2F%204%20Players-FF2BD6?style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-00E676?style=for-the-badge)
 
-## Tech Stack
-* **Min SDK:** 29
-* **Target/Compile SDK:** 36
-* **Language:** Kotlin
-* **UI Framework:** Jetpack Compose (Material 3, Canvas API)
-* **Concurrency:** Kotlin Coroutines, StateFlow
-* **Persistence:** AndroidX DataStore (Preferences)
-* **Multiplayer Matchmaking:** Firebase Anonymous Auth & Realtime Database (opt-in)
-* **Architecture:** MVVM + pure domain engine (`TetrisEngine`)
+Современная мобильная реализация **Тетриса** для Android на базе **Jetpack Compose** и процедурной 2D-графики (`Canvas API`) с одиночным режимом, сетевым **PvP на 2 и 4 игроков**, системой из **15 суперсил**, **5 уникальными анимированными темами**, чатом комнаты и режимом наблюдателя.
 
-## Core Features
-* **Unidirectional State Management:** `TetrisViewModel` orchestrates game loops, persistence, audio, and multiplayer via `StateFlow<GameState>`.
-* **Pure Game Engine:** `TetrisEngine` encapsulates collision detection, wall-kick rotation, ghost projection, line clearing, serialization validation, and achievement evaluation.
-* **Custom Canvas Rendering:** Dedicated `TetrisBoard` composable with 5 visual themes (Neon, Nyan Cat, Retro, Classic, Minimal), drop trails, clear animations, and next-piece preview.
-* **Audio & Haptics:** `SoundManager` wraps `MediaPlayer` and `SoundPool` with proper lifecycle cleanup and automatic pause when backgrounded.
-* **Local Persistence:** `SettingsStore` persists preferences, high scores, unlocked achievements, and saved game snapshots locally via DataStore.
+---
 
-## Security & Privacy
-* **Zero Background Telemetry:** Firebase Analytics, ADID collection, Crashlytics, and Performance monitoring are explicitly disabled in `AndroidManifest.xml`.
-* **Opt-In Networking:** Firebase Authentication is initialized lazily only when the user opens multiplayer actions; offline play produces no network traffic.
-* **Local Data Isolation:** `android:allowBackup="false"` and explicit exclusion rules in `backup_rules.xml` and `data_extraction_rules.xml` prevent local preferences and saves from being uploaded to cloud backups or transferred off-device.
-* **Transport Security:** `network_security_config.xml` enforces HTTPS-only traffic (`cleartextTrafficPermitted="false"`) and trusts only system CAs.
-* **Hardened Multiplayer PvP:** Cryptographically random 6-character room codes (`SecureRandom`), deterministic shared piece seed, live opponent mini-board and score sync, garbage line attacks with counter-cancellation, disconnect/victory handling (`onDisconnect`), atomic Firebase transactions, and strict per-player rules in `database.rules.json`.
+## ✨ Ключевые особенности
 
-## Setup & Build Instructions
-1. Clone the repository.
-2. Copy `app/google-services.json.example` to `app/google-services.json` and fill in your Firebase project configuration (the real file is ignored by Git).
-3. Deploy `database.rules.json` to your Firebase Realtime Database and enable Anonymous Authentication in Firebase Console.
-4. Open the project in Android Studio with JDK 17 and build/run on an Android device or emulator (API 29+).
+- **Одиночный режим (Solo)** — сохранение и продолжение партии, подсчёт рекорда, ускорение с ростом уровня, тактильная отдача (Haptics) и **20 достижений**.
+- **Сетевой PvP на 2 и 4 игроков** — создание комнат с 6-значным криптостойким кодом (`SecureRandom`), обязательный выбор никнейма, список игроков в комнате, синхронная пауза, выбор цели в режиме на 4 игрока, быстрый реванш и повторное приглашение по тому же коду комнаты.
+- **Сворачиваемое лобби** — пока вы ждёте подключения друзей, окно лобби можно свернуть и спокойно играть в одиночную игру.
+- **Чат комнаты и режим наблюдателя (Spectator Mode)** — встроенный чат с быстрыми реакциями и сохранением черновика доступен прямо во время игры, паузы и после выбывания; выбывшие игроки могут наблюдать за оставшимися соперниками (переключаясь между полями или просматривая все поля сразу).
+- **История игр** — локальный журнал завершённых Solo и PvP матчей с фильтрацией, счётом, уровнем, линиями, исходом и количеством открытых достижений.
+- **Неоновый интерфейс и локализация** — фирменный неоновый стиль всех диалогов, настраиваемая громкость с кнопкой быстрого выключения звука (`Mute`), кастомная аркадная навигационная панель и полная поддержка **русского** и **английского** языков.
 
-## License
+---
 
-Distributed under the [MIT License](LICENSE). Audio tracks are sourced from open free-to-distribute collections, and the splash artwork was created and edited specifically for this project.
+## 🎨 Визуальные темы
+
+Вся графика тем, фоны, фигуры, шлейфы быстрого сброса и анимации эффектов рисуются процедурно на `Canvas`:
+
+| Тема | Атмосфера и визуальные эффекты |
+|------|--------------------------------|
+| **Неон (Neon)** | Кибер-сетка, переливающийся силуэт-призрак, лазерные шлейфы, глитч-полосы и неоновые ударные кольца |
+| **Nyan Cat** | Закатное небо, радужный шлейф при быстром сбросе, радужные волны и сияющие пиксельные звёзды |
+| **Ретро (Retro)** | Светлая классическая ретро-палитра с объёмными гранями, дизеринг-шлейфом и 8-битными вспышками |
+| **Марио (Mario)** | Небо с плывущими облаками, вращающимися монетками, зелёной трубой, кирпичным полом, аркадными блоками с заклёпками, огненно-монетным шлейфом и фонтаном монет/осколков |
+| **Аниме (Anime)** | Атмосфера ночного Общества Душ (в духе *Bleach*), брутальные скошенные блоки с чёрным ядром Банкая и 4 чередующиеся техники: **Гецуга Тэнсё**, **Сэмбондзакура**, **лёд Хёринмару / Содэ но Сираюки** и **стрелы Квинси** |
+
+---
+
+## ⚡ Система суперсил (PvP)
+
+При включённых суперсилах на падающих фигурах периодически появляется светящийся блок. Соберите линию с этим блоком, чтобы активировать эффект (подробная шпаргалка также доступна внутри приложения в разделе **Настройки**):
+
+### ⚔️ Атаки на соперника (8)
+| Значок | Название | Эффект |
+|:------:|----------|--------|
+| 💥 | **Взрыв фигуры** | Взрывает активную падающую фигуру соперника и заменяет её новой |
+| ☄ | **Метеоритный дождь** | Засоряет поле соперника 4 лишними блоками |
+| 🌀 | **Хаос-вращение** | На 6 сек случайно переворачивает падающие фигуры соперника |
+| 🕳 | **Дырокол** | Выбивает 3 случайные дыры в нижней части поля соперника |
+| ⚡ | **Турбо-проклятие** | На 7 сек ускоряет падение фигур соперника |
+| 👁 | **Ослепление** | На 8 сек скрывает подсказку следующей фигуры и тень падения |
+| 〰 | **Землетрясение** | Сдвигает заполненные ряды соперника влево и вправо |
+| ⇄ | **Замена поля (5с)** | На 5 сек меняет ваше поле и поле соперника местами |
+
+### ✦ Бонусы для себя (7)
+| Значок | Название | Эффект |
+|:------:|----------|--------|
+| ━ | **Лазерная зачистка** | Мгновенно зачищает нижний занятый ряд и даёт бонусные очки |
+| ✦ | **Распад блоков** | Удаляет до 5 верхних мешающих блоков с вашего поля |
+| ❄ | **Замедление времени** | На 8 сек замедляет темп падения ваших фигур |
+| $ | **Золотой бонус** | Мгновенно добавляет `+250 × уровень` к счёту |
+| 🛡 | **Энергощит** | Блокирует следующую атаку или волну мусора (накапливается до 2 щитов) |
+| ▲ | **Очистка мусора** | Сбрасывает очередь входящего мусора и удаляет до 2 мусорных рядов |
+| I | **Спасительная палка** | Гарантирует длинную I-фигуру следующим ходом |
+
+---
+
+## 🕹 Управление
+
+- **Тап по полю** — поворот фигуры (поддерживается Wall-Kick)
+- **Свайп влево / вправо** — перемещение фигуры
+- **Свайп вниз** — быстрый сброс (Hard Drop)
+
+---
+
+## 🛠 Технологический стек и архитектура
+
+- **Язык и UI:** Kotlin, Jetpack Compose (Material 3, Custom `Canvas`)
+- **Архитектура:** MVVM (`TetrisViewModel` + `StateFlow<GameState>`) + чистый доменный движок (`TetrisEngine`)
+- **Асинхронность:** Kotlin Coroutines
+- **Локальное хранилище:** AndroidX DataStore Preferences (`SettingsStore`)
+- **Сетевой режим:** Firebase Anonymous Auth + Firebase Realtime Database (`MultiplayerRepository`)
+- **Аудио:** `MediaPlayer` + `SoundPool` (`SoundManager`) с корректной обработкой жизненного цикла
+- **Минимальная версия Android:** API 29 (Android 10), `compileSdk` / `targetSdk`: 36
+- **Тесты:** JUnit 4 (`TetrisEngineTest` — 18 модульных тестов ядра, суперсил, валидаторов и локализации)
+
+---
+
+## 🔒 Безопасность и приватность
+
+- **Ноль фоновой телеметрии:** Firebase Analytics, ADID, Crashlytics, Performance и рекламные сигналы явно отключены в `AndroidManifest.xml`.
+- **Сетевые запросы только по желанию игрока:** одиночный режим работает полностью офлайн; анонимная авторизация Firebase инициализируется лениво только при входе в PvP.
+- **Изоляция локальных данных:** отключены облачные бэкапы (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`).
+- **Защита транспорта:** `network_security_config.xml` разрешает только HTTPS (`cleartextTrafficPermitted="false"`) с доверием исключительно системным сертификатам.
+- **Жёсткие правила БД:** `database.rules.json` запрещает перечисление комнат, ограничивает запись по `auth.uid`, валидирует формат поля (ровно 384 символа), монотонные счётчики атак и длину сообщений чата.
+- **Релизная сборка:** включены R8-минификация/обфускация (`isMinifyEnabled = true`, `isShrinkResources = true`) и удаление вызовов `android.util.Log`.
+
+---
+
+## 🚀 Сборка и запуск
+
+1. Клонируйте репозиторий.
+2. Скопируйте `app/google-services.json.example` в `app/google-services.json` и укажите параметры своего проекта Firebase *(реальный файл `app/google-services.json` исключён из Git через `.gitignore`)*.
+3. Загрузите `database.rules.json` в **Firebase Console → Realtime Database → Rules** и включите **Anonymous Authentication**.
+4. Откройте проект в **Android Studio** (JDK 17) и соберите на устройстве или эмуляторе с Android 10+ (API 29+).
+
+---
+
+## ⚖️ Правовая информация, авторство материалов и отказ от ответственности
+
+> **ВАЖНО — НЕКОММЕРЧЕСКИЙ ПРОЕКТ**
+>
+> Данное приложение создано исключительно в **личных, учебных и творческих некоммерческих целях**. Проект не предназначен для продажи, монетизации или любого иного коммерческого использования.
+
+1. **Отказ от ответственности (Disclaimer of Liability):**
+   Программное обеспечение предоставляется **«КАК ЕСТЬ» («AS IS»)**, без каких-либо явных или подразумеваемых гарантий, включая, помимо прочего, гарантии пригодности для конкретных целей и отсутствия нарушений прав третьих лиц. Автор проекта **полностью снимает с себя любую юридическую, имущественную, финансовую или иную ответственность** за любые последствия использования, модификации, публикации или распространения данного кода и приложения. Вы используете данный проект исключительно на свой страх и риск.
+2. **Аудиоматериалы:**
+   - **2 музыкальных трека** в проекте являются авторскими работами создателя проекта.
+   - Остальные аудиозаписи и звуковые эффекты получены из открытых источников, распространяемых по свободным лицензиям для бесплатного использования.
+3. **Графика и сплеш-экран:**
+   - Изображение загрузочного экрана (splash screen) сгенерировано специально для данного проекта и вручную доработано автором в графическом редакторе.
+   - Все игровые блоки, фоны, эффекты, иконки навигации и анимации создаются процедурно программным кодом (`Canvas`) без заимствования защищённых сторонних спрайтов, текстур или исходных ассетов.
+4. **Оригинальность идей и товарные знаки:**
+   - Концепция режимов, набор суперсил, пользовательский интерфейс и визуальные решения разрабатывались лично автором.
+   - Жанр «Тетрис» является широко известной и популярной классической игровой механикой. Любые стилистические отсылки к популярным играм или аниме носят исключительно фанатский и вдохновляющий характер, **не являются плагиатом** и не подразумевают какой-либо связи, одобрения или аффилированности с правообладателями. Все упомянутые названия и товарные знаки принадлежат их законным владельцам.
+
+---
+
+## 📄 Лицензия
+
+Проект распространяется под свободной лицензией **[MIT License](LICENSE)**.
